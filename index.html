@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>智能跳转 · 端适配</title>
+    
+    <!-- 【新增】网站图标 (注意：确保 favicon.png 与 index.html 在同一级根目录下) -->
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="favicon.png">
+
+    <style>
+        /* 极简优雅的加载态，避免空白页 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            min-height: 100vh;
+            background: #fafbfc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            color: #1e293b;
+            padding: 16px;
+        }
+        .redirect-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(8px);
+            border-radius: 36px;
+            padding: 28px 36px;
+            box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.02);
+            text-align: center;
+            max-width: 380px;
+            width: 100%;
+            transition: all 0.2s ease;
+            animation: fadeUp 0.5s ease both;
+        }
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            margin: 0 auto 20px;
+            border-radius: 50%;
+            border: 3px solid #e2e8f0;
+            border-top-color: #3b82f6;
+            animation: spin 0.9s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .message {
+            font-size: 1.25rem;
+            font-weight: 500;
+            letter-spacing: -0.01em;
+            margin-bottom: 8px;
+            color: #0f172a;
+        }
+        .hint {
+            font-size: 0.95rem;
+            color: #64748b;
+            background: #f1f5f9;
+            padding: 6px 14px;
+            border-radius: 100px;
+            display: inline-block;
+            font-weight: 450;
+            margin-top: 6px;
+        }
+        .fallback-link {
+            margin-top: 22px;
+            font-size: 0.9rem;
+        }
+        .fallback-link a {
+            color: #3b82f6;
+            text-decoration: none;
+            font-weight: 500;
+            border-bottom: 1.5px solid transparent;
+            transition: border-color 0.2s;
+        }
+        .fallback-link a:hover {
+            border-bottom-color: #3b82f6;
+        }
+        .device-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #ffffff;
+            padding: 6px 18px;
+            border-radius: 100px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #1e293b;
+            border: 1px solid #e9eef3;
+            margin-bottom: 16px;
+        }
+        .device-tag span {
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="redirect-card" id="redirectCard">
+        <!-- 动态插入设备标识与提示 -->
+        <div class="device-tag" id="deviceTag">
+            <span>📱</span> 正在识别设备…
+        </div>
+        <div class="spinner"></div>
+        <div class="message" id="message">正在智能跳转</div>
+        <div class="hint" id="hint">即将前往适配版本</div>
+        <div class="fallback-link" id="fallbackLink">
+            <a href="javascript:void(0)" id="manualRedirect">手动跳转</a>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // 获取原始 UA
+            const userAgent = navigator.userAgent || navigator.vendor || window.opera || '';
+
+            // 1. 明确移动端关键词
+            const mobileKeywords = [
+                'Android', 'webOS', 'iPhone', 'iPad', 'iPod', 'BlackBerry',
+                'Windows Phone', 'Opera Mini', 'IEMobile', 'Mobile', 'mobile',
+                'HarmonyOS', 'Harmony', '鸿蒙', 'Tablet', 'Kindle', 'Silk',
+                'PlayBook', 'KFAPWI', 'Nokia', 'Symbian', 'Maemo', 'MeeGo'
+            ];
+            
+            // 2. 桌面/PC 常见关键词
+            const desktopKeywords = [
+                'Windows NT', 'Macintosh', 'Mac OS X', 'Linux x86_64', 'X11',
+                'Win64', 'Win32', 'WOW64', 'FreeBSD', 'OpenBSD', 'NetBSD'
+            ];
+
+            const hasMobileKeyword = mobileKeywords.some(keyword => 
+                userAgent.toLowerCase().includes(keyword.toLowerCase())
+            );
+
+            const isiPad = /iPad/i.test(userAgent) || 
+                          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+            const smallScreen = window.innerWidth <= 768;
+            const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+            const hasDesktopKeyword = desktopKeywords.some(keyword => 
+                userAgent.toLowerCase().includes(keyword.toLowerCase())
+            );
+
+            let isMobile = false;
+
+            if (isiPad) {
+                isMobile = true;
+            } else if (hasMobileKeyword) {
+                isMobile = true;
+            } else if (hasTouch && smallScreen && !hasDesktopKeyword) {
+                isMobile = true;
+            } else if (navigator.platform === 'iPhone' || 
+                     navigator.platform === 'iPad' || 
+                     navigator.platform === 'iPod' ||
+                     navigator.platform === 'Android') {
+                isMobile = true;
+            } else if (/Mobi/i.test(userAgent)) {
+                isMobile = true;
+            }
+
+            if (!isMobile && window.innerWidth < 500 && hasTouch && !hasDesktopKeyword) {
+                isMobile = true;
+            }
+
+            // 目标路径
+            const WEB_PAGE = 'pages/homepage.html';
+            const MOBILE_PAGE = 'pages/mobile.html';
+
+            const targetUrl = isMobile ? MOBILE_PAGE : WEB_PAGE;
+
+            // 更新UI提示
+            const deviceTag = document.getElementById('deviceTag');
+            const messageEl = document.getElementById('message');
+            const hintEl = document.getElementById('hint');
+            const manualLink = document.getElementById('manualRedirect');
+
+            // 根据设备类型修改界面文案
+            if (isMobile) {
+                deviceTag.innerHTML = '<span>📱</span> 移动设备已识别';
+                messageEl.textContent = '跳转至手机版';
+                hintEl.textContent = '为触摸屏优化的体验';
+            } else {
+                deviceTag.innerHTML = '<span>💻</span> 桌面设备已识别';
+                messageEl.textContent = '跳转至电脑版';
+                hintEl.textContent = '宽屏沉浸式界面';
+            }
+
+            // 绑定手动跳转链接
+            manualLink.addEventListener('click', function(e) {
+                e.preventDefault();
+                window.location.href = targetUrl;
+            });
+            manualLink.setAttribute('title', `前往 ${isMobile ? '手机版' : '电脑版'}`);
+
+            // 执行跳转
+            setTimeout(function() {
+                window.location.replace(targetUrl);
+            }, 30);
+
+            // 延迟提示手动跳转
+            setTimeout(function() {
+                hintEl.innerHTML = '跳转未自动完成？请点击下方手动跳转';
+                hintEl.style.background = '#fef9c3';
+                hintEl.style.color = '#854d0e';
+            }, 5000);
+        })();
+    </script>
+</body>
+</html>
